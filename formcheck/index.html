@@ -106,7 +106,7 @@ pre{background:var(--pale);padding:12px;border-radius:10px;font-size:12px;max-he
   <div class="step"><h3><b>1</b>운동 고르기</h3><div class="ex" id="ex"></div></div>
   <div class="step"><h3><b>2</b>정확도</h3>
    <div class="seg" id="acc"><button type="button" data-v="full" aria-pressed="true">정밀</button><button type="button" data-v="lite" aria-pressed="false">빠름</button></div>
-   <p class="note">정밀은 모델이 9 MB, 빠름은 6 MB야. 처음 한 번만 받고 그다음부턴 캐시돼.</p>
+   <p class="note">정밀은 모델이 12 MB, 빠름은 8 MB야. 처음 한 번만 받고 그다음부턴 캐시돼.</p>
   </div>
   <div class="step"><h3><b>3</b>영상 올리기</h3>
    <label class="drop" id="drop"><input type="file" id="file" accept="video/*" hidden><div><strong id="dropT">영상을 끌어다 놓거나 눌러서 고르기</strong><span id="dropS">60초 이하, 3회 이상 반복</span></div></label>
@@ -270,13 +270,14 @@ async function fetchBytes(u,label){
  const r=await fetch(u);if(!r.ok)throw new Error('모델 파일을 못 받았어 ('+r.status+')');
  const tot=+r.headers.get('content-length')||0,rd=r.body.getReader(),parts=[];let got=0;
  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;prog(label+' '+(got/1048576).toFixed(1)+(tot?' / '+(tot/1048576).toFixed(1):'')+' MB',tot?got/tot:null)}
- const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}return out}
+ const out=new Uint8Array(got);let o=0;for(const p of parts){out.set(p,o);o+=p.length}
+ const b=atob(new TextDecoder().decode(out).trim()),bin=new Uint8Array(b.length);for(let i=0;i<b.length;i++)bin[i]=b.charCodeAt(i);return bin}
 async function getLM(){
  if(lm&&lmKey===acc)return lm;
  lm?.close();lm=null;
  prog('AI 엔진 불러오는 중',null);
  const fs=await FilesetResolver.forVisionTasks(new URL('wasm',document.baseURI).href);
- const buf=await fetchBytes(new URL(`models/pose_${acc}.task`,document.baseURI).href,'자세 모델 받는 중');
+ const buf=await fetchBytes(new URL(`models/pose_${acc}.b64.txt`,document.baseURI).href,'자세 모델 받는 중');
  const opt=d=>({baseOptions:{modelAssetBuffer:buf,delegate:d},runningMode:'VIDEO',numPoses:1,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5,minTrackingConfidence:.5});
  try{lm=await PoseLandmarker.createFromOptions(fs,opt('GPU'))}catch(e){lm=await PoseLandmarker.createFromOptions(fs,opt('CPU'))}
  lmKey=acc;return lm}
